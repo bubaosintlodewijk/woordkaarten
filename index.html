@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woordkaarten maken</title>
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: praktisch klasmateriaal
+   IDEA: de woordkaart zelf, zoals ze aan de muur hangt
+   PICTURE: live voorbeeld van de kaart
+   COLOUR and TYPE: wit blad, zwarte kaderlijnen, Verdana op de kaart; Andika in de app
+   LAYOUT: kaarten links, voorbeeld en instellingen rechts */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f7,#16191d);--card:light-dark(#fff,#20242a);--ink:light-dark(#1d2126,#eef1f4);--mut:light-dark(#5b636d,#a8b0ba);--line:light-dark(#d9dee4,#363c44);--acc:#1f8fc9}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Andika,Arial,sans-serif;overflow-x:clip}
+header{padding:20px max(4vw,16px) 4px}
+h1{font-size:clamp(26px,3.6vw,38px);line-height:1.05;margin:0 0 6px}
+header p{margin:0;color:var(--mut);max-width:72ch}
+main{padding:14px max(4vw,16px) 40px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);max-width:1400px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:18px;margin:0 0 10px}
+.list{display:grid;gap:10px}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px}
+.item.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+input[type=text],select,textarea{font:17px Andika,Arial,sans-serif;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+textarea{min-height:90px;resize:vertical;line-height:1.4}
+button,.up{font:700 15px Andika,Arial,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.up input{display:none}
+button.pri{background:#1d2126;color:#fff;border-color:#1d2126}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.pri{background:#fff;color:#1d2126}}
+:root[data-theme=dark] button.pri{background:#fff;color:#1d2126}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.up:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.msg{font-size:14px;color:var(--mut);min-height:1.4em;margin-top:8px}
+.small{font-size:13px;color:var(--mut)}
+.prev{position:sticky;top:12px}
+canvas{width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 1px 2px #0002,0 8px 30px #0001;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 12px;font-size:15px}
+.chip button{min-height:30px;padding:0 9px;border:0;border-radius:999px;font-size:15px}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:36px}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.set{display:grid;gap:10px;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.imgs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.thumb{width:52px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:#fff}
+.modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:20;padding:16px}
+.mbox{background:var(--card);color:var(--ink);border-radius:14px;padding:16px;width:min(920px,100%);max-height:100%;overflow:auto;display:grid;gap:12px}
+.mbox h2{margin:0}
+.cwrap{position:relative;justify-self:center;max-width:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:#222}
+#cimg{display:block;max-width:100%;max-height:62vh;pointer-events:none}
+#csel{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px #0008;outline:1px solid #0006;cursor:move}
+#csel i{position:absolute;width:22px;height:22px;background:#fff;border:3px solid #1f8fc9;border-radius:50%}
+#csel i[data-h=nw]{left:-12px;top:-12px;cursor:nwse-resize}#csel i[data-h=ne]{right:-12px;top:-12px;cursor:nesw-resize}
+#csel i[data-h=sw]{left:-12px;bottom:-12px;cursor:nesw-resize}#csel i[data-h=se]{right:-12px;bottom:-12px;cursor:nwse-resize}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.prev{position:static}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+</head>
+<body>
+<header>
+ <h1>Woordkaarten maken</h1>
+ <p>Typ het woord, kies per kaart twee afbeeldingen of een afbeelding met omschrijving, en voeg eventueel vertalingen toe. Maak er daarna een PDF van.</p>
+</header>
+<main>
+ <section class="box">
+  <h2>Kaarten</h2>
+  <div class="list" id="list"></div>
+  <div class="acts" style="margin-top:12px"><button id="add">+ Kaart toevoegen</button><button id="trall" hidden>Vertaal alle kaarten</button></div>
+ </section>
+ <section class="box prev">
+  <h2>Voorbeeld</h2>
+  <canvas id="cv" width="1100" height="700" aria-label="Voorbeeld van de woordkaart"></canvas>
+  <div class="set">
+   <div>
+    <div class="small">Vertalingen naar</div>
+    <div class="chips" id="chips"></div>
+    <div class="acts"><select id="langsel" style="width:auto"></select><input type="text" id="langown" placeholder="Andere taal" style="max-width:170px" hidden><button id="langadd">Taal toevoegen</button></div>
+   </div>
+   <div class="row">
+    <label class="f">Woord staat<select id="pos"><option value="boven">Bovenaan de kaart</option><option value="onder">Onder de afbeeldingen</option></select></label>
+    <label class="f">Blad<select id="lay"><option value="1">1 kaart per blad (A4 liggend)</option><option value="2">2 kaarten per blad (A4 staand)</option></select></label>
+   </div>
+   <div class="acts">
+    <label class="chk"><input type="checkbox" id="tib"> Woord in Taal in blokjes</label>
+    <label class="chk"><input type="checkbox" id="bold"> Woord vet</label>
+    <label class="chk"><input type="checkbox" id="und"> Lidwoord dubbel onderlijnen</label>
+    <label class="chk"><input type="checkbox" id="lbl"> Taal vermelden bij vertaling</label>
+   </div>
+   <div class="row"><label class="f">Bestandsnaam<input type="text" id="fn" value="woordkaarten"></label><div></div></div>
+   <div class="acts"><button class="pri" id="pdf">Download PDF</button><a id="full" class="up" href="https://bubaosintlodewijk.github.io/woordkaarten/" target="_blank" rel="noopener" hidden>Openen in een nieuw venster</a></div>
+   <div class="msg" id="msg" role="status"></div>
+  </div>
+ </section>
+</main>
+<div class="modal" id="cropm" hidden role="dialog" aria-modal="true" aria-labelledby="ctitle"><div class="mbox">
+ <h2 id="ctitle">Afbeelding bijsnijden</h2>
+ <p class="small" style="margin:-6px 0 0">Sleep het kader om het te verplaatsen, of trek aan de bolletjes in de hoeken.</p>
+ <div class="cwrap" id="cwrap"><img id="cimg" alt=""><div id="csel"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+ <div class="acts"><select id="casp" style="width:auto"><option value="box">Vorm van het vak</option><option value="1">Vierkant</option><option value="0">Vrij</option></select><button id="cfull">Hele afbeelding</button><span style="flex:1"></span><button id="ccan">Annuleren</button><button class="pri" id="cok">Bijsnijden</button></div>
+</div></div>
+<script>
+const K={
+V4:['eeuw','ieuw'],V3:['aai','ooi','oei'],C4:['schr'],C3:['sch'],W2:['uw'],
+L2:['aa','ee','oo','uu'],R2:['ie','oe','eu','ui','ei','ij','ou','au'],C2:['ch','ng','nk'],
+VOW:'aeiouyáàâäéèêëíìîïóòôöúùûü',
+FUNC:{de:1,je:1,me:1,we:1,ze:1,te:1,ge:1,het:1,een:1}
+};
+function seg(w){const out=[];let i=0;
+ while(i<w.length){let m=null,t=null;
+  const tr=(arr,ty)=>{if(m)return;for(const x of arr)if(w.startsWith(x,i)){m=x;t=ty;return}};
+  tr(K.V4,'drie');tr(K.V3,'drie');tr(K.C4,'mede');tr(K.C3,'mede');tr(K.W2,'drie');tr(K.L2,'lang');tr(K.R2,'twee');tr(K.C2,'mede');
+  if(!m){m=w[i];t=K.VOW.includes(m)?'kort':(/[a-zß-ÿ]/.test(m)?'mede':'x')}
+  out.push({s:m,t});i+=m.length}
+ return out}
+const isV=g=>g&&(g.t==='kort'||g.t==='lang'||g.t==='twee'||g.t==='drie');
+function classify(word,openLong=true){
+ const w=word.toLowerCase();const g=seg(w);const cat=g.map(x=>x.t);
+ const vi=[];g.forEach((x,i)=>{if(isV(x))vi.push(i)});const n=vi.length;
+ if(!n)return{g,cat};
+ const D=i=>{cat[i]='doffe'};
+ if(K.FUNC[w]){g.forEach((x,i)=>{if(x.s==='e'||(w==='een'&&x.s==='ee'))D(i)});return{g,cat}}
+ let stem=0;
+ if(n>=2){
+  const li=vi[n-1];
+  if(g[li].s==='e'){const a=g.slice(li+1).map(x=>x.s).join('');
+   if(['','n','l','r','m','ns','ls','rs','ms','nd'].includes(a))D(li)}
+  const tail=i=>i===g.length||(g[i].s==='e'&&cat[i]==='doffe');
+  for(let p=n-1;p>=1;p--){const i=vi[p];
+   if(g[i].s==='i'&&g[i+1]?.s==='g'&&tail(i+2))D(i);
+   if(g[i].s==='ij'&&g[i-1]?.s==='l'&&g[i+1]?.s==='k'&&tail(i+2)&&!/^(on)?gelijk/.test(w))D(i)}
+  const pre=(['b','g'].includes(g[0].s)&&g[1]?.s==='e')||(g[0].s==='v'&&g[1]?.s==='e'&&g[2]?.s==='r');
+  if(pre&&vi[0]===1&&cat[vi[1]]!=='doffe'){D(1);stem=1}
+  for(let p=stem+1;p<=n-2;p++){const i=vi[p];if(g[i].s!=='e'||cat[i]==='doffe')continue;
+   const a=g[i+1],b=g[i+2];
+   const open=a&&a.t==='mede'&&a.s.length===1&&a.s!=='x'&&isV(b);
+   const rln=a&&['r','l','n'].includes(a.s)&&b&&b.t==='mede';
+   if(open||rln)D(i)}
+ }
+ if(openLong)g.forEach((x,i)=>{if(cat[i]!=='kort'||!'aeou'.includes(x.s))return;
+  const a=g[i+1],b=g[i+2];
+  if(!a)cat[i]='lang';
+  else if(a.t==='mede'&&a.s.length===1&&a.s!=='x'&&isV(b))cat[i]='lang'});
+ return{g,cat}}
+
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LANGS=['Frans','Engels','Duits','Spaans','Italiaans','Portugees','Arabisch','Turks','Pools','Roemeens','Bulgaars','Oekraïens','Russisch','Albanees','Somalisch','Tigrinya','Dari','Pasjtoe','Koerdisch','Tamazight (Berbers)'];
+const ART=new Set(['de','het','een','le','la','les','un','une','des','the','a','an','der','die','das','ein','eine','el','los','las','una','il','lo','gli','i','o','os','as','um','uma']);
+let st={langs:['Frans'],pos:'boven',bold:false,und:true,lbl:false,lay:'1',tib:false};
+let cards=[{w:'het stuur',t:'2',img:[null,null],org:[null,null],d:'',tr:{Frans:'le volant'}},{w:'de paddenstoel',t:'d',img:[null,null],org:[null,null],d:'= een **schimmel** die meestal bestaat uit een **steel** en een **hoed**.',tr:{Frans:'le champignon'}}];
+let sel=0;
+try{Object.assign(st,JSON.parse(localStorage.getItem('wk-set')||'{}'))}catch(e){}
+try{const c=JSON.parse(localStorage.getItem('wk-cards')||'null');if(c&&c.length)cards=c}catch(e){}
+const saveSet=()=>{try{localStorage.setItem('wk-set',JSON.stringify(st))}catch(e){}};
+const saveCards=()=>{try{localStorage.setItem('wk-cards',JSON.stringify(cards))}catch(e){try{localStorage.setItem('wk-cards',JSON.stringify(cards.map(c=>({...c,org:[null,null]}))))}catch(e1){try{localStorage.setItem('wk-cards',JSON.stringify(cards.map(c=>({...c,img:[null,null],org:[null,null]}))))}catch(e2){}}}};
+const msg=t=>{$('msg').textContent=t};
+const IMG={};
+function img(src){if(!src)return null;const i=IMG[src];if(i)return i.complete&&i.naturalWidth?i:null;const n=new Image();n.onload=()=>draw();n.src=src;IMG[src]=n;return null}
+// ---------- card geometry (units: card width = 180) ----------
+const TH=30,RH=20,BH=88;
+const trRows=()=>{const r=[];for(let i=0;i<st.langs.length;i+=3)r.push(st.langs.slice(i,i+3));return r};
+const PM=8,PGAP=8;
+function pageBox(){const two=st.lay==='2';const PW=two?210:297,PH=two?297:210;return{two,PW,PH,bw:PW-2*PM,bh:two?(PH-2*PM-PGAP)/2:PH-2*PM}}
+function bodyH(){const b=pageBox();const units=b.bh*180/b.bw;return Math.max(50,units-TH-RH*trRows().length)}
+const cardH=()=>TH+RH*trRows().length+bodyH();
+const FONT='Verdana, "DejaVu Sans", Arial, sans-serif';
+function fitSize(ctx,text,max,w,weight){let s=max;ctx.font=weight+s+'px '+FONT;const m=ctx.measureText(text).width;if(m>w)s=s*w/m;return s}
+function lineText(ctx,text,cx,top,h,W,maxS,weight,u,label){
+ const t=text.trim();if(!t){if(label){ctx.direction='ltr';ctx.font=(3.6*u)+'px '+FONT;ctx.fillStyle='#8a929b';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillText(label,cx-W/2+2.5*u,top+h-2.5*u)}return}
+ let s=fitSize(ctx,t,maxS,W*0.9,weight);ctx.font=weight+s+'px '+FONT;ctx.fillStyle='#111';ctx.textBaseline='alphabetic';ctx.textAlign='left';
+ const rtl=/[֐-ࣿ]/.test(t);ctx.direction=rtl?'rtl':'ltr';
+ const w=ctx.measureText(t).width;const base=top+h/2+s*0.36;
+ if(rtl){ctx.textAlign='center';ctx.fillText(t,cx,base);ctx.textAlign='left';ctx.direction='ltr'}
+ else{const x=cx-w/2;ctx.fillText(t,x,base);
+  const parts=t.split(/\s+/);const first=parts[0].toLowerCase().replace(/[’']$/,'');const lart=/^l[’']/i.test(parts[0]);
+  if(st.und&&parts.length>1&&(ART.has(first)||lart)){const aw=lart?ctx.measureText(parts[0].slice(0,2)).width:ctx.measureText(parts[0]).width;ctx.strokeStyle='#111';ctx.lineWidth=Math.max(1,s*0.045);
+   for(const dy of [0.13,0.24]){ctx.beginPath();ctx.moveTo(x,base+s*dy);ctx.lineTo(x+aw,base+s*dy);ctx.stroke()}}}
+ if(label){ctx.direction='ltr';ctx.font=(3.6*u)+'px '+FONT;ctx.fillStyle='#8a929b';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillText(label,cx-W/2+2.5*u,top+h-2.5*u)}
+}
+const COL={kort:'#8CC63F',lang:'#FFF200',twee:'#EF4E3A',mede:'#6DCFF6',doffe:'#F7941D',drie:'#FFFFFF',geen:'#FFFFFF'};
+function tibWords(text){return text.trim().split(/\s+/).filter(Boolean).map(w=>{const out=[];let m,last=0;const re=/[A-Za-zÀ-ÖØ-öø-ÿ]+/g;
+ while((m=re.exec(w))){if(m.index>last)out.push({p:w.slice(last,m.index)});const r=classify(m[0],true);let pos=0;
+  r.g.forEach((g,i)=>{const o=m[0].substr(pos,g.s.length);pos+=g.s.length;const cat=r.cat[i]==='x'?'geen':r.cat[i];
+   out.push({cells:(o.toLowerCase()==='ij'?[o[0],o[1]]:[...o]),cat,s:o})});last=m.index+m[0].length}
+ if(last<w.length)out.push({p:w.slice(last)});return out})}
+function tibTitle(ctx,text,cx,top,h,W,u,bold){
+ const ws=tibWords(text);if(!ws.length)return;
+ const measure=bh=>{const cw=bh/1.2,tab=cw*0.24;ctx.font=(bold?'bold ':'')+(cw*0.92)+'px '+FONT;let tot=0;const wl=ws.map(w=>{let x=0;w.forEach((it,j)=>{if(it.p)x+=ctx.measureText(it.p).width+cw*0.06;else{x+=it.cells.length*cw}});return x+tab});tot=wl.reduce((a,b)=>a+b,0)+cw*0.45*(ws.length-1);return{tot,wl,cw,tab}};
+ let bh=h*0.66,m=measure(bh);if(m.tot>W*0.92){bh*=W*0.92/m.tot;m=measure(bh)}
+ const {cw,tab}=m,lw=Math.max(1,bh*0.035),y=top+(h-bh)/2;let x=cx-m.tot/2;
+ ws.forEach((w,wi)=>{const x0=x;let lastCat='geen';
+  w.forEach(it=>{if(it.p){ctx.fillStyle='#111';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(it.p,x+cw*0.03,y+bh/2);x+=ctx.measureText(it.p).width+cw*0.06;return}
+   it.cells.forEach(ch=>{ctx.fillStyle=COL[it.cat];ctx.fillRect(x,y,cw,bh);ctx.strokeStyle='#231f20';ctx.lineWidth=lw;ctx.strokeRect(x,y,cw,bh);
+    ctx.fillStyle='#111';ctx.font=(bold?'bold ':'')+(cw*0.92)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ch,x+cw/2,y+bh*0.5);x+=cw});lastCat=it.cat});
+  // tab
+  const ty=y+bh*0.12,th=bh*0.76;ctx.fillStyle=COL[lastCat];ctx.fillRect(x-lw/2,ty,tab+lw/2,th);ctx.strokeStyle='#231f20';ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(x,ty);ctx.lineTo(x+tab,ty);ctx.lineTo(x+tab,ty+th);ctx.lineTo(x,ty+th);ctx.stroke();
+  if(wi===0&&st.und&&ws.length>1&&ART.has(text.trim().split(/\s+/)[0].toLowerCase())){ctx.strokeStyle='#111';ctx.lineWidth=Math.max(1,bh*0.04);for(const dy of [0.1,0.18]){ctx.beginPath();ctx.moveTo(x0,y+bh+bh*dy);ctx.lineTo(x,y+bh+bh*dy);ctx.stroke()}}
+  x+=tab+cw*0.45});
+}
+function runs(s){const out=[];s.split('**').forEach((p,i)=>{if(p)out.push({t:p,b:i%2===1})});return out}
+function wrapDesc(ctx,text,w,s){const lines=[];for(const para of text.split('\n')){let line=[],lw=0;
+  const toks=[];for(const r of runs(para))for(const piece of r.t.split(/(\s+)/))if(piece)toks.push({t:piece,b:r.b});
+  for(const tk of toks){ctx.font=(tk.b?'bold ':'')+s+'px '+FONT;const tw=ctx.measureText(tk.t).width;const sp=/^\s+$/.test(tk.t);
+   if(!sp&&lw+tw>w&&line.length){while(line.length&&/^\s+$/.test(line[line.length-1].t))line.pop();lines.push(line);line=[];lw=0}
+   if(sp&&!line.length)continue;line.push({...tk,w:tw});lw+=tw}
+  while(line.length&&/^\s+$/.test(line[line.length-1].t))line.pop();lines.push(line)}
+ return lines}
+function desc(ctx,text,x,y,w,h,u){const t=text.trim();if(!t)return;let s=8*u,lines;
+ for(;s>2.6*u;s*=0.93){lines=wrapDesc(ctx,t,w,s);if(lines.length*s*1.32<=h)break}
+ const total=lines.length*s*1.32;let yy=y+(h-total)/2+s;ctx.fillStyle='#111';ctx.textBaseline='alphabetic';ctx.textAlign='left';ctx.direction='ltr';
+ for(const l of lines){let xx=x;for(const tk of l){ctx.font=(tk.b?'bold ':'')+s+'px '+FONT;ctx.fillText(tk.t,xx,yy);xx+=tk.w}yy+=s*1.32}}
+function pic(ctx,src,x,y,w,h,u){const im=img(src);if(im){const r=Math.min(w/im.naturalWidth,h/im.naturalHeight);const iw=im.naturalWidth*r,ih=im.naturalHeight*r;ctx.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih)}
+ else if(!src){ctx.fillStyle='#F3F5F7';ctx.fillRect(x,y,w,h);ctx.fillStyle='#8a929b';ctx.font=(5*u)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('afbeelding',x+w/2,y+h/2)}}
+function drawCard(ctx,c,X,Y,W){const u=W/180,H=cardH()*u,lw=Math.max(1,0.55*u);
+ ctx.fillStyle='#fff';ctx.fillRect(X,Y,W,H);
+ const rows=[];const titleRows=[['t',TH],...trRows().map((r,i)=>['r:'+i,RH])];
+ const BHc=bodyH();if(st.pos==='boven')rows.push(...titleRows,['b',BHc]);else rows.push(['b',BHc],...titleRows);
+ let y=Y;const lines=[];
+ for(const [k,h] of rows){const hh=h*u;
+  if(k==='t'){if(st.tib)tibTitle(ctx,c.w,X+W/2,y,hh,W,u,st.bold);else lineText(ctx,c.w,X+W/2,y,hh,W,hh*0.6,st.bold?'bold ':'',u)}
+  else if(k.startsWith('r:')){const r=trRows()[+k.slice(2)],cw=W/r.length;
+   r.forEach((l,j)=>{const cx=X+cw*(j+0.5);lineText(ctx,(c.tr&&c.tr[l])||'',cx,y,hh*(st.lbl?0.8:1),cw,hh*0.5,'',u,null);if(st.lbl)lineText(ctx,'',cx,y,hh,cw,1,'',u,l);if(j)lines.push([X+cw*j,y,X+cw*j,y+hh])})}
+  else{const cw=W/2,pad=6*u;
+   pic(ctx,c.img[0],X+pad,y+pad,cw-2*pad,hh-2*pad,u);
+   if(c.t==='2')pic(ctx,c.img[1],X+cw+pad,y+pad,cw-2*pad,hh-2*pad,u);
+   else desc(ctx,c.d||'',X+cw+pad*0.8,y+pad*0.8,cw-pad*1.6,hh-pad*1.6,u);
+   lines.push([X+cw,y,X+cw,y+hh])}
+  y+=hh;if(y<Y+H-1)lines.push([X,y,X+W,y])}
+ ctx.strokeStyle='#111';ctx.lineWidth=lw;for(const [a,b,c2,d] of lines){ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c2,d);ctx.stroke()}
+ ctx.strokeRect(X+lw/2,Y+lw/2,W-lw,H-lw)}
+const BOXASP=()=>(90-12)/(bodyH()-12);
+// ---------- preview ----------
+const cv=$('cv'),ctx=cv.getContext('2d');
+function draw(){const c=cards[sel];const W=1100,m=12,cw=W-2*m;cv.width=W;cv.height=Math.round(cw*cardH()/180+2*m);ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);if(c)drawCard(ctx,c,m,m,cw)}
+// ---------- list ----------
+function itemHTML(c,i){
+ const imgBtn=k=>'<label class="up">'+(c.img[k]?'Andere':'Afbeelding'+(c.t==='2'?' '+(k+1):''))+'<input type="file" accept="image/*" data-img="'+k+'"></label>'+(c.img[k]?'<img class="thumb" alt="" src="'+esc(c.img[k])+'"><button data-crop="'+k+'">Bijsnijden</button>':'');
+ return '<div class="item'+(i===sel?' sel':'')+'" data-i="'+i+'">'+
+ '<div class="row"><label class="f">Woord<input type="text" data-f="w" value="'+esc(c.w)+'" placeholder="bv. de paddenstoel"></label>'+
+ '<label class="f">Soort kaart<select data-f="t"><option value="2"'+(c.t==='2'?' selected':'')+'>2 afbeeldingen</option><option value="d"'+(c.t==='d'?' selected':'')+'>Afbeelding + omschrijving</option></select></label></div>'+
+ '<div class="imgs">'+imgBtn(0)+(c.t==='2'?imgBtn(1):'')+'</div>'+
+ (c.t==='d'?'<label class="f">Omschrijving <span class="small">(zet woorden tussen **sterretjes** om ze vet te maken)</span><textarea data-f="d">'+esc(c.d)+'</textarea></label>':'')+
+ (st.langs.length?'<div class="row">'+st.langs.map(l=>'<label class="f">'+esc(l)+'<input type="text" data-tr="'+esc(l)+'" value="'+esc((c.tr||{})[l]||'')+'"></label>').join('')+'</div>':'')+
+ '<div class="acts">'+(sample&&st.langs.length?'<button data-a="tr">Vertaal</button>':'')+(i>0?'<button data-a="up" aria-label="Kaart naar boven">↑</button>':'')+'<button data-a="del">Verwijderen</button></div></div>'}
+function renderList(){$('list').innerHTML=cards.map(itemHTML).join('');$('trall').hidden=!(sample&&st.langs.length&&cards.length>1)}
+function selItem(i){if(i===sel)return;sel=i;document.querySelectorAll('.item').forEach(x=>x.classList.toggle('sel',+x.dataset.i===sel));draw()}
+$('list').addEventListener('focusin',e=>{const it=e.target.closest('.item');if(it)selItem(+it.dataset.i)});
+$('list').addEventListener('click',e=>{const it=e.target.closest('.item');if(!it)return;const i=+it.dataset.i;selItem(i);
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.a==='del'){cards.splice(i,1);if(!cards.length)cards.push(blank());sel=Math.min(sel,cards.length-1);saveCards();renderList();draw()}
+ else if(b.dataset.a==='up'){[cards[i-1],cards[i]]=[cards[i],cards[i-1]];sel=i-1;saveCards();renderList();draw()}
+ else if(b.dataset.a==='tr')translate([i],b);
+ else if(b.dataset.crop!=null){const k=+b.dataset.crop,c=cards[i];cropDialog(c.org[k]||c.img[k]).then(o=>{if(o){c.img[k]=o;saveCards();renderList();draw()}})}});
+let tmr;
+$('list').addEventListener('input',e=>{const it=e.target.closest('.item');if(!it)return;const c=cards[+it.dataset.i];
+ if(e.target.dataset.f==='w')c.w=e.target.value;else if(e.target.dataset.f==='d')c.d=e.target.value;else if(e.target.dataset.tr){c.tr=c.tr||{};c.tr[e.target.dataset.tr]=e.target.value}else return;
+ draw();clearTimeout(tmr);tmr=setTimeout(saveCards,300)});
+$('list').addEventListener('change',async e=>{const it=e.target.closest('.item');if(!it)return;const i=+it.dataset.i,c=cards[i];
+ if(e.target.dataset.f==='t'){c.t=e.target.value;saveCards();renderList();draw();return}
+ const k=e.target.dataset.img;if(k==null||!e.target.files[0])return;
+ let o;try{o=await readImg(e.target.files[0],2000)}catch(err){msg('Deze afbeelding kon niet gelezen worden. Probeer een JPG of PNG.');return}
+ const out=await cropDialog(o);c.org[+k]=o;c.img[+k]=out||o;saveCards();renderList();draw();msg('')});
+const blank=()=>({w:'',t:cards[cards.length-1]?.t||'2',img:[null,null],org:[null,null],d:'',tr:{}});
+$('add').addEventListener('click',()=>{cards.push(blank());sel=cards.length-1;saveCards();renderList();draw();document.querySelectorAll('.item')[sel].querySelector('input').focus()});
+function readImg(file,max){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*s);c.height=Math.round(i.naturalHeight*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.88))};i.onerror=rej;i.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
+// ---------- settings ----------
+function renderSet(){
+ $('chips').innerHTML=st.langs.length?st.langs.map((l,i)=>'<span class="chip">'+esc(l)+'<button data-rm="'+i+'" aria-label="'+esc(l)+' verwijderen">×</button></span>').join(''):'<span class="small">Geen vertaling. Voeg een taal toe als je er een wilt.</span>';
+ $('langsel').innerHTML=LANGS.filter(l=>!st.langs.includes(l)).map(l=>'<option>'+esc(l)+'</option>').join('')+'<option value="__own">Andere taal…</option>';
+ $('langown').hidden=$('langsel').value!=='__own';
+ $('pos').value=st.pos;$('lay').value=st.lay;$('bold').checked=st.bold;$('und').checked=st.und;$('lbl').checked=st.lbl;$('tib').checked=st.tib}
+$('langsel').addEventListener('change',()=>{$('langown').hidden=$('langsel').value!=='__own';if(!$('langown').hidden)$('langown').focus()});
+$('langadd').addEventListener('click',()=>{let l=$('langsel').value;if(l==='__own')l=$('langown').value.trim();if(!l||st.langs.includes(l))return;st.langs.push(l);$('langown').value='';saveSet();renderSet();renderList();draw()});
+$('chips').addEventListener('click',e=>{const i=e.target.dataset.rm;if(i==null)return;st.langs.splice(+i,1);saveSet();renderSet();renderList();draw()});
+[['pos','change','value'],['lay','change','value'],['bold','change','checked'],['und','change','checked'],['lbl','change','checked'],['tib','change','checked']].forEach(([id,ev,p])=>$(id).addEventListener(ev,()=>{st[id]=$(id)[p];saveSet();draw()}));
+// ---------- translate (only inside Claude) ----------
+let sample=null;
+if(window.claude&&claude.use)claude.use('sample').then(s=>{sample=s||null;renderList()}).catch(()=>{});
+async function translate(idx,btn){
+ const items=idx.map(i=>cards[i]).filter(c=>c.w.trim());if(!items.length){msg('Typ eerst een woord.');return}
+ const old=btn.textContent;btn.disabled=true;btn.textContent='Vertalen…';msg('Bezig met vertalen…');
+ const prompt='Je helpt een leerkracht in Vlaanderen woordkaarten maken voor kinderen. Vertaal elk Nederlands woord hieronder naar deze talen: '+st.langs.join(', ')+'.\n'+
+ 'Regels: geef de meest gebruikelijke, kindvriendelijke vertaling. Heeft de doeltaal lidwoorden (zoals Frans, Duits, Spaans, Italiaans, Portugees, Engels), zet dan het bepaald lidwoord ervoor (bv. Frans "le volant", "la table", "l\'arbre"; Engels "the wheel"). Gebruik het eigen schrift van de taal (bv. Arabisch schrift, cyrillisch). Geen uitleg.\n'+
+ 'Woorden:\n'+items.map((c,i)=>(i+1)+'. '+c.w.trim()).join('\n')+'\n\n'+
+ 'Antwoord met alleen een JSON-array, één object per woord in dezelfde volgorde, met als sleutels exact de taalnamen. Voorbeeld: [{"Frans":"le volant","Engels":"the steering wheel"}]';
+ try{const res=await sample.json(prompt,{modelTier:'default'});
+  if(!Array.isArray(res))throw{code:'invalid_json'};
+  items.forEach((c,i)=>{const r=res[i]||{};c.tr=c.tr||{};for(const l of st.langs)if(r[l]!=null)c.tr[l]=String(r[l])});
+  saveCards();renderList();draw();msg('Vertaald. Kijk de vertalingen even na voor je afdrukt.')}
+ catch(e){const code=e&&e.code;msg(code==='not_granted'||code==='sampling_disabled'?'Vertalen is hier niet toegestaan. Typ de vertaling zelf.':code==='rate_limited'?'Even te veel vragen. Probeer het zo opnieuw.':'Vertalen lukte niet. Probeer opnieuw of typ de vertaling zelf.');if(code==='not_granted'||code==='sampling_disabled'){sample=null;renderList()}}
+ finally{btn.disabled=false;btn.textContent=old}}
+$('trall').addEventListener('click',e=>translate(cards.map((_,i)=>i),e.target));
+// ---------- crop ----------
+let cs=null,drag=null;
+function cropDialog(src){return new Promise(res=>{const im=$('cimg');$('casp').value='box';$('cropm').hidden=false;
+ im.onload=()=>{$('cwrap').style.width='';const W=im.clientWidth,H=im.clientHeight;$('cwrap').style.width=W+'px';cs={W,H,x:0,y:0,w:W,h:H,res};applyAsp()};im.src=src;if(im.complete&&im.naturalWidth)im.onload()})}
+function asp(){const v=$('casp').value;return v==='box'?BOXASP():+v}
+function applyAsp(){const s=cs;if(!s)return;const r=asp();if(r){let w=s.W*0.9,h=w/r;if(h>s.H*0.9){h=s.H*0.9;w=h*r}s.w=w;s.h=h}else{s.w=s.W*0.9;s.h=s.H*0.9}s.x=(s.W-s.w)/2;s.y=(s.H-s.h)/2;paint()}
+function paint(){const e=$('csel');e.style.left=cs.x+'px';e.style.top=cs.y+'px';e.style.width=cs.w+'px';e.style.height=cs.h+'px'}
+$('casp').addEventListener('change',applyAsp);
+$('cfull').addEventListener('click',()=>{$('casp').value='0';Object.assign(cs,{x:0,y:0,w:cs.W,h:cs.H});paint()});
+$('csel').addEventListener('pointerdown',e=>{if(!cs)return;e.preventDefault();$('csel').setPointerCapture(e.pointerId);drag={h:e.target.dataset.h||null,sx:e.clientX,sy:e.clientY,o:{...cs}}});
+$('csel').addEventListener('pointermove',e=>{if(!drag)return;const s=cs,o=drag.o,dx=e.clientX-drag.sx,dy=e.clientY-drag.sy,r=asp();
+ if(!drag.h){s.x=Math.max(0,Math.min(s.W-o.w,o.x+dx));s.y=Math.max(0,Math.min(s.H-o.h,o.y+dy))}
+ else{const L=drag.h.includes('w'),T=drag.h.includes('n'),ax=L?o.x+o.w:o.x,ay=T?o.y+o.h:o.y;
+  let px=Math.max(0,Math.min(s.W,(L?o.x:o.x+o.w)+dx)),py=Math.max(0,Math.min(s.H,(T?o.y:o.y+o.h)+dy));
+  let w=Math.max(30,Math.abs(px-ax)),h=Math.max(30,Math.abs(py-ay));const mw=L?ax:s.W-ax,mh=T?ay:s.H-ay;
+  if(r){if(w/h>r)w=h*r;else h=w/r;if(w>mw){w=mw;h=w/r}if(h>mh){h=mh;w=h*r}}else{w=Math.min(w,mw);h=Math.min(h,mh)}
+  s.w=w;s.h=h;s.x=L?ax-w:ax;s.y=T?ay-h:ay}
+ paint()});
+const end=()=>{drag=null};$('csel').addEventListener('pointerup',end);$('csel').addEventListener('pointercancel',end);
+function closeCrop(v){const s=cs;$('cropm').hidden=true;cs=null;if(s)s.res(v)}
+$('ccan').addEventListener('click',()=>closeCrop(null));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cs)closeCrop(null)});
+$('cok').addEventListener('click',()=>{const im=$('cimg'),k=im.naturalWidth/cs.W,sx=cs.x*k,sy=cs.y*k,sw=cs.w*k,sh=cs.h*k,sc=Math.min(1,1500/Math.max(sw,sh));
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*sc));c.height=Math.max(1,Math.round(sh*sc));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);closeCrop(c.toDataURL('image/jpeg',0.88))});
+// ---------- pdf ----------
+let dl=null;if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+let inFrame=false;try{inFrame=window.top!==window.self}catch(e){inFrame=true}
+if(inFrame&&location.hostname.endsWith('github.io'))$('full').hidden=false;
+$('pdf').addEventListener('click',async()=>{
+ if(!window.jspdf){msg('De PDF-maker laadt nog even. Probeer zo opnieuw.');return}
+ const list=cards.filter(c=>c.w.trim()||c.img[0]||c.img[1]);if(!list.length){msg('Maak eerst minstens één kaart.');return}
+ const srcs=list.flatMap(c=>c.img).filter(Boolean);
+ await Promise.all(srcs.map(s=>new Promise(r=>{if(img(s))return r();IMG[s].addEventListener('load',r,{once:true});IMG[s].addEventListener('error',r,{once:true})})));
+ msg('PDF wordt gemaakt…');
+ const {jsPDF}=window.jspdf;const two=st.lay==='2';const doc=new jsPDF({orientation:two?'portrait':'landscape',unit:'mm',format:'a4'});
+ const pb=pageBox(),PW=pb.PW,PH=pb.PH,ppm=10;
+ const asp=cardH()/180;const W=Math.min(pb.bw,pb.bh/asp);const H=W*asp;
+ list.forEach((c,i)=>{if(i&&(!two||i%2===0))doc.addPage();
+  const off=document.createElement('canvas');off.width=Math.round(W*ppm);off.height=Math.round(H*ppm);drawCard(off.getContext('2d'),c,0,0,off.width);
+  const x=(PW-W)/2,y=two?PM+(i%2)*(pb.bh+PGAP)+(pb.bh-H)/2:(PH-H)/2;
+  doc.addImage(off.toDataURL('image/jpeg',0.92),'JPEG',x,y,W,H,undefined,'FAST')});
+ const name=($('fn').value.trim()||'woordkaarten').replace(/[^\p{L}\p{N} _.-]/gu,'')+'.pdf';const blob=doc.output('blob');
+ if(dl){try{await dl.save({filename:name,data:blob});msg('PDF opgeslagen.')}catch(e){msg(e&&e.code==='declined'?'Download geannuleerd.':'Downloaden lukt hier niet. Open de pagina in je browser op een computer.')}}
+ else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();msg(inFrame?'Komt er geen PDF? Klik dan op "Openen in een nieuw venster" en probeer daar opnieuw.':'PDF gedownload.')}});
+renderSet();renderList();draw();
+}
+</script>
+</body>
+</html>
