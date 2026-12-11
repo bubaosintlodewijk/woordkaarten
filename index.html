@@ -290,7 +290,7 @@ async function translateFree(items,btn){
  try{for(const c of items){c.tr=c.tr||{};for(const l of st.langs){
    const code=CODES[l];if(!code){fail.push(l);continue}
    btn.textContent='Vertalen… '+(++done)+'/'+total;
-   try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(c.w.trim())+'&langpair=nl|'+code+'&de=bubaosintlodewijk.github.io');
+   try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(c.w.trim())+'&langpair=nl|'+code);
     const j=await r.json();const t=decode(String(j?.responseData?.translatedText||''));
     if(/MYMEMORY WARNING|QUOTA/i.test(t)||j?.responseStatus==429){limit=true;break}
     if(j?.responseStatus==200&&t.trim())c.tr[l]=t.trim();else fail.push(l)}catch(e){fail.push(l)}
