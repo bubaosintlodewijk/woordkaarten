@@ -285,15 +285,29 @@ let sample=null;
 if(window.claude&&claude.use)claude.use('sample').then(s=>{sample=s||null;renderList()}).catch(()=>{});
 const CODES={'Frans':'fr','Engels':'en','Duits':'de','Spaans':'es','Italiaans':'it','Portugees':'pt','Arabisch':'ar','Turks':'tr','Pools':'pl','Roemeens':'ro','Bulgaars':'bg','Oekraïens':'uk','Russisch':'ru','Albanees':'sq','Somalisch':'so','Tigrinya':'ti','Dari':'fa','Pasjtoe':'ps','Koerdisch':'ku','Tamazight (Berbers)':'ber'};
 const decode=s=>{const t=document.createElement('textarea');t.innerHTML=s;return t.value};
-async function translateFree(items,btn){
+const norm=x=>String(x||'').toLowerCase().replace(/[.,;:!?\s]+/g,' ').trim();
+let quota=false;
+async function mm(q,code){const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(q)+'&langpair=nl|'+code);const j=await r.json();
+ const t=decode(String(j?.responseData?.translatedText||'')).trim();if(/MYMEMORY WARNING|QUOTA/i.test(t)||j?.responseStatus==429){quota=true;return null}
+ return j?.responseStatus==200&&t?t:null}
+function definite(t,code){const m=t.match(/^(\S+)\s+(.+)$/);if(!m)return t;const a=m[1].toLowerCase(),n=m[2],v=/^[aeiouyhâàéèêíóôú]/i.test(n);
+ const map={fr:{un:v?"l'":'le ',une:v?"l'":'la '},es:{un:'el ',una:'la '},it:{un:'il ',uno:'lo ',una:'la ',"un'":"l'"},pt:{um:'o ',uma:'a '},en:{a:'the ',an:'the '}}[code];
+ if(map&&map[a]!=null)return map[a]+n;return t}
+async function freeOne(word,code){const q=word.trim();let r=await mm(q,code);if(quota)return null;
+ if(!r||norm(r)===norm(q)){const m=q.match(/^(de|het|een)\s+(.+)$/i);
+  if(m){const ind=await mm('een '+m[2],code);if(quota)return null;
+   if(ind&&norm(ind)!==norm('een '+m[2]))r=m[1].toLowerCase()==='een'?ind:definite(ind,code);
+   else{r=await mm(m[2],code);if(quota)return null}}}
+ if(!r||norm(r)===norm(q))return null;
+ r=r.replace(/[\s,;.:]+$/,'');
+ if(code!=='de'&&q[0]===q[0].toLowerCase()&&/^\p{Lu}/u.test(r))r=r.split(' ').map((w,i)=>/^\p{Lu}\p{Ll}*$/u.test(w)?w[0].toLowerCase()+w.slice(1):w).join(' ');
+ return r}
+async function translateFree(items,btn){quota=false;
  const old=btn.textContent;btn.disabled=true;let done=0,fail=[],limit=false;const total=items.length*st.langs.length;
  try{for(const c of items){c.tr=c.tr||{};for(const l of st.langs){
    const code=CODES[l];if(!code){fail.push(l);continue}
    btn.textContent='Vertalen… '+(++done)+'/'+total;
-   try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(c.w.trim())+'&langpair=nl|'+code);
-    const j=await r.json();const t=decode(String(j?.responseData?.translatedText||''));
-    if(/MYMEMORY WARNING|QUOTA/i.test(t)||j?.responseStatus==429){limit=true;break}
-    if(j?.responseStatus==200&&t.trim())c.tr[l]=t.trim();else fail.push(l)}catch(e){fail.push(l)}
+   try{const t=await freeOne(c.w,code);if(quota){limit=true;break}if(t)c.tr[l]=t;else fail.push(l)}catch(e){fail.push(l)}
    draw()}if(limit)break}}
  finally{btn.disabled=false;btn.textContent=old;saveCards();renderList();draw()}
  const f=[...new Set(fail)];
