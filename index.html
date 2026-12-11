@@ -248,8 +248,8 @@ function itemHTML(c,i){
  '<div class="imgs">'+imgBtn(0)+(c.t==='2'?imgBtn(1):'')+'</div>'+
  (c.t==='d'?'<label class="f">Omschrijving <span class="small">(zet woorden tussen **sterretjes** om ze vet te maken)</span><textarea data-f="d">'+esc(c.d)+'</textarea></label>':'')+
  (st.langs.length?'<div class="row">'+st.langs.map(l=>'<label class="f">'+esc(l)+'<input type="text" data-tr="'+esc(l)+'" value="'+esc((c.tr||{})[l]||'')+'"></label>').join('')+'</div>':'')+
- '<div class="acts">'+(sample&&st.langs.length?'<button data-a="tr">Vertaal</button>':'')+(i>0?'<button data-a="up" aria-label="Kaart naar boven">↑</button>':'')+'<button data-a="del">Verwijderen</button></div></div>'}
-function renderList(){$('list').innerHTML=cards.map(itemHTML).join('');$('trall').hidden=!(sample&&st.langs.length&&cards.length>1)}
+ '<div class="acts">'+(st.langs.length?'<button data-a="tr">Vertaal</button>':'')+(i>0?'<button data-a="up" aria-label="Kaart naar boven">↑</button>':'')+'<button data-a="del">Verwijderen</button></div></div>'}
+function renderList(){$('list').innerHTML=cards.map(itemHTML).join('');$('trall').hidden=!(st.langs.length&&cards.length>1)}
 function selItem(i){if(i===sel)return;sel=i;document.querySelectorAll('.item').forEach(x=>x.classList.toggle('sel',+x.dataset.i===sel));draw()}
 $('list').addEventListener('focusin',e=>{const it=e.target.closest('.item');if(it)selItem(+it.dataset.i)});
 $('list').addEventListener('click',e=>{const it=e.target.closest('.item');if(!it)return;const i=+it.dataset.i;selItem(i);
@@ -283,8 +283,24 @@ $('chips').addEventListener('click',e=>{const i=e.target.dataset.rm;if(i==null)r
 // ---------- translate (only inside Claude) ----------
 let sample=null;
 if(window.claude&&claude.use)claude.use('sample').then(s=>{sample=s||null;renderList()}).catch(()=>{});
+const CODES={'Frans':'fr','Engels':'en','Duits':'de','Spaans':'es','Italiaans':'it','Portugees':'pt','Arabisch':'ar','Turks':'tr','Pools':'pl','Roemeens':'ro','Bulgaars':'bg','Oekraïens':'uk','Russisch':'ru','Albanees':'sq','Somalisch':'so','Tigrinya':'ti','Dari':'fa','Pasjtoe':'ps','Koerdisch':'ku','Tamazight (Berbers)':'ber'};
+const decode=s=>{const t=document.createElement('textarea');t.innerHTML=s;return t.value};
+async function translateFree(items,btn){
+ const old=btn.textContent;btn.disabled=true;let done=0,fail=[],limit=false;const total=items.length*st.langs.length;
+ try{for(const c of items){c.tr=c.tr||{};for(const l of st.langs){
+   const code=CODES[l];if(!code){fail.push(l);continue}
+   btn.textContent='Vertalen… '+(++done)+'/'+total;
+   try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(c.w.trim())+'&langpair=nl|'+code+'&de=bubaosintlodewijk.github.io');
+    const j=await r.json();const t=decode(String(j?.responseData?.translatedText||''));
+    if(/MYMEMORY WARNING|QUOTA/i.test(t)||j?.responseStatus==429){limit=true;break}
+    if(j?.responseStatus==200&&t.trim())c.tr[l]=t.trim();else fail.push(l)}catch(e){fail.push(l)}
+   draw()}if(limit)break}}
+ finally{btn.disabled=false;btn.textContent=old;saveCards();renderList();draw()}
+ const f=[...new Set(fail)];
+ msg(limit?'De gratis vertaaldienst zit aan zijn limiet voor vandaag. Typ de rest zelf of probeer morgen opnieuw.':f.length?'Klaar, behalve voor: '+f.join(', ')+'. Typ die vertaling zelf.':'Vertaald. Kijk de vertalingen even na voor je afdrukt, vooral het lidwoord.')}
 async function translate(idx,btn){
  const items=idx.map(i=>cards[i]).filter(c=>c.w.trim());if(!items.length){msg('Typ eerst een woord.');return}
+ if(!sample)return translateFree(items,btn);
  const old=btn.textContent;btn.disabled=true;btn.textContent='Vertalen…';msg('Bezig met vertalen…');
  const prompt='Je helpt een leerkracht in Vlaanderen woordkaarten maken voor kinderen. Vertaal elk Nederlands woord hieronder naar deze talen: '+st.langs.join(', ')+'.\n'+
  'Regels: geef de meest gebruikelijke, kindvriendelijke vertaling. Heeft de doeltaal lidwoorden (zoals Frans, Duits, Spaans, Italiaans, Portugees, Engels), zet dan het bepaald lidwoord ervoor (bv. Frans "le volant", "la table", "l\'arbre"; Engels "the wheel"). Gebruik het eigen schrift van de taal (bv. Arabisch schrift, cyrillisch). Geen uitleg.\n'+
@@ -294,7 +310,7 @@ async function translate(idx,btn){
   if(!Array.isArray(res))throw{code:'invalid_json'};
   items.forEach((c,i)=>{const r=res[i]||{};c.tr=c.tr||{};for(const l of st.langs)if(r[l]!=null)c.tr[l]=String(r[l])});
   saveCards();renderList();draw();msg('Vertaald. Kijk de vertalingen even na voor je afdrukt.')}
- catch(e){const code=e&&e.code;msg(code==='not_granted'||code==='sampling_disabled'?'Vertalen is hier niet toegestaan. Typ de vertaling zelf.':code==='rate_limited'?'Even te veel vragen. Probeer het zo opnieuw.':'Vertalen lukte niet. Probeer opnieuw of typ de vertaling zelf.');if(code==='not_granted'||code==='sampling_disabled'){sample=null;renderList()}}
+ catch(e){const code=e&&e.code;msg(code==='not_granted'||code==='sampling_disabled'?'Vertalen is hier niet toegestaan. Typ de vertaling zelf.':code==='rate_limited'?'Even te veel vragen. Probeer het zo opnieuw.':'Vertalen lukte niet. Probeer opnieuw of typ de vertaling zelf.');if(code==='not_granted'||code==='sampling_disabled'){sample=null;renderList();msg('Vertalen via Claude is hier niet toegestaan. Klik opnieuw op Vertaal om de gratis vertaaldienst te gebruiken.')}}
  finally{btn.disabled=false;btn.textContent=old}}
 $('trall').addEventListener('click',e=>translate(cards.map((_,i)=>i),e.target));
 // ---------- crop ----------
